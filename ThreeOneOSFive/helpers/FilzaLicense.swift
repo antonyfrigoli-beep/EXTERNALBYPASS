@@ -41,9 +41,10 @@ private final class HostBoundRedirectDelegate: NSObject, URLSessionTaskDelegate 
     }
 }
 
-/// Validates login keys through PatchHub and consumes its authenticated feed.
+/// Validates the app's local access key; PatchHub access remains a separate capability.
 enum FilzaLicense {
     static let patchHubBaseURL = URL(string: "https://painel.proxysystem.org/catalogo/patches76")!
+    static let appAccessKey = "GH777"
     static let timeout: TimeInterval = 15
 
     private static func log(_ message: String) {
@@ -176,43 +177,12 @@ enum FilzaLicense {
                                           detail: "App binary modified",
                                           expiresAt: nil, expiration: nil, type: nil, lifetime: nil)
         }
-        do {
-            let input: [String: Any] = ["key": trimmed, "deviceId": deviceHWID()]
-            let inputData = try JSONSerialization.data(withJSONObject: input)
-            let validationURL = patchHubBaseURL
-                .appendingPathComponent("api")
-                .appendingPathComponent("mobile")
-                .appendingPathComponent("license")
-                .appendingPathComponent("check")
-            var req = URLRequest(url: validationURL)
-            req.httpMethod = "POST"
-            req.httpBody = inputData
-            req.timeoutInterval = timeout
-            req.setValue("application/json", forHTTPHeaderField: "Accept")
-            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-
-            let session = hostBoundSession(allowedHost: patchHubBaseURL.host ?? "painel.proxysystem.org")
-            defer { session.invalidateAndCancel() }
-            let (data, response) = try await session.data(for: req)
-            let http = (response as? HTTPURLResponse)?.statusCode ?? 0
-            let parsed = parseMobileLicenseResponse(data)
-            guard (200..<300).contains(http) else {
-                return FilzaValidationResult(valid: false,
-                                              message: parsed.message,
-                                              detail: parsed.detail ?? "HTTP \(http)",
-                                              expiresAt: parsed.expiresAt,
-                                              expiration: parsed.expiration,
-                                              type: parsed.type,
-                                              lifetime: parsed.lifetime)
-            }
-            return parsed
-        } catch {
-            let nsError = error as NSError
-            log("key validation request failed (domain=\(nsError.domain), code=\(nsError.code))")
-            return FilzaValidationResult(valid: false, message: nil,
-                                          detail: "License validation service unavailable",
+        guard trimmed == appAccessKey else {
+            return FilzaValidationResult(valid: false, message: "Key inválida.", detail: nil,
                                           expiresAt: nil, expiration: nil, type: nil, lifetime: nil)
         }
+        return FilzaValidationResult(valid: true, message: nil, detail: nil,
+                                      expiresAt: nil, expiration: nil, type: nil, lifetime: true)
     }
 
     // MARK: - Catalog (online file updates)

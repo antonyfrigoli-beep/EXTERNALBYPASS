@@ -166,6 +166,10 @@ final class LicenseManager: ObservableObject {
     }
 
     private func startPatchHubSession(key: String) {
+        guard key != FilzaLicense.appAccessKey else {
+            PatchCatalogStore.shared.suspendSession()
+            return
+        }
         PatchCatalogStore.shared.activateSession(clientKey: key, deviceID: FilzaLicense.deviceHWID())
     }
 
