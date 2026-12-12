@@ -89,14 +89,18 @@ def main() -> int:
             "catalog accepts only already-activated legacy reseller keys and does not consume unused keys")
     license_catalog = between(license, "    static func fetchCatalog(clientKey: String, deviceID: String)", "    /// Download and validate a package from the authenticated PatchHub endpoint.")
     license_download = between(license, "    static func downloadItem(_ item: CatalogItem, clientKey: String, deviceID: String)", "    // MARK: - Parsing")
+    require('static let appAccessKey = "GH777"' in license
+            and "guard trimmed == appAccessKey else" in license_validate
+            and 'appendingPathComponent("license")' not in license_validate
+            and 'appendingPathComponent("check")' not in license_validate
+            and 'req.httpMethod = "POST"' not in license_validate
+            and '"key": trimmed' not in license_validate,
+            "app access accepts only the local GH777 key and no longer calls remote license validation")
+    license_manager = read("ThreeOneOSFive/helpers/LicenseManager.swift")
+    patch_session = between(license_manager, "    private func startPatchHubSession(", "    // MARK: - Keychain helpers")
+    require("guard key != FilzaLicense.appAccessKey else" in patch_session,
+            "the local GH777 app key is never forwarded to PatchHub catalog authorization")
     require('static let patchHubBaseURL = URL(string: "https://painel.proxysystem.org/catalogo/patches76")!' in license
-            and 'appendingPathComponent("license")' in license_validate
-            and 'appendingPathComponent("check")' in license_validate
-            and 'req.httpMethod = "POST"' in license_validate
-            and '"key": trimmed' in license_validate
-            and 'clientKey=' not in license_validate
-            and 'URLQueryItem' not in license_validate
-            and 'keyValidationEndpoint' not in license_validate
             and all(f'appendingPathComponent("{part}")' in license_catalog for part in ("api", "mobile", "catalog"))
             and 'URLRequest(url: catalogURL)' in license_catalog
             and 'forHTTPHeaderField: "Authorization"' in license_catalog
